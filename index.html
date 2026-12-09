@@ -1,0 +1,453 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <base target="_top">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      background: #f5f6f8;
+      color: #333;
+      margin: 0;
+      padding: 20px;
+      line-height: 1.6;
+    }
+
+    .container {
+      max-width: 850px;
+      margin: auto;
+      background: white;
+      padding: 25px;
+      border-radius: 12px;
+      box-shadow: 0 2px 10px rgba(0, 0, 0, 0.08);
+    }
+
+    h1 {
+      text-align: center;
+      color: #315b50;
+      font-size: 25px;
+    }
+
+    h2 {
+      color: #315b50;
+      border-bottom: 1px solid #ddd;
+      padding-bottom: 8px;
+      margin-top: 30px;
+    }
+
+    h3 {
+      color: #444;
+      margin-bottom: 5px;
+    }
+
+    label {
+      display: block;
+      margin-top: 12px;
+      font-weight: 600;
+    }
+
+    input[type="text"],
+    input[type="email"],
+    input[type="number"],
+    input[type="date"],
+    textarea,
+    select {
+      width: 100%;
+      box-sizing: border-box;
+      padding: 11px;
+      margin-top: 5px;
+      border: 1px solid #ccc;
+      border-radius: 6px;
+      font-size: 15px;
+    }
+
+    .participant-details,
+    .question,
+    .section {
+      margin-bottom: 25px;
+    }
+
+    .question {
+      padding: 15px;
+      background: #fafafa;
+      border: 1px solid #e5e5e5;
+      border-radius: 8px;
+      margin-top: 15px;
+    }
+
+    .option {
+      display: flex;
+      align-items: flex-start;
+      gap: 8px;
+      font-weight: normal;
+      margin: 10px 0;
+    }
+
+    .option input {
+      margin-top: 6px;
+      flex-shrink: 0;
+    }
+
+    .reference {
+      overflow-wrap: anywhere;
+      color: #555;
+    }
+
+    button {
+      background: #315b50;
+      color: white;
+      border: none;
+      padding: 13px 25px;
+      border-radius: 6px;
+      font-size: 16px;
+      cursor: pointer;
+      margin-top: 20px;
+      width: 100%;
+    }
+
+    button:disabled {
+      background: #999;
+      cursor: wait;
+    }
+
+    #status {
+      margin-top: 15px;
+      text-align: center;
+      font-weight: bold;
+      overflow-wrap: anywhere;
+    }
+
+    .language-box {
+      margin-bottom: 20px;
+    }
+
+    .error {
+      color: #b00020;
+    }
+  </style>
+</head>
+
+<body>
+  <div class="container">
+
+    <h1 id="mainHeading">PRECEPTORS WORKSHOP – SELF-REFLECTION QUESTIONNAIRE</h1>
+
+    <div class="language-box">
+      <label for="languageSelect">Select Language / భాష ఎంచుకోండి / भाषा चुनें</label>
+      <select id="languageSelect" onchange="changeLanguage()">
+        <option value="English">English</option>
+        <option value="Telugu">తెలుగు</option>
+        <option value="Hindi">हिन्दी</option>
+      </select>
+    </div>
+
+    <div class="participant-details">
+      <h2 id="participantHeading">Participant Details</h2>
+
+      <label id="nameLabel" for="participantName">Preceptor Name *</label>
+      <input type="text" id="participantName" required>
+
+      <label id="emailLabel" for="participantEmail">Email Address *</label>
+      <input type="email" id="participantEmail" required>
+
+      <label id="centreLabel" for="participantCentre">Centre / Zone *</label>
+      <input type="text" id="participantCentre" required>
+
+      <label id="yearsLabel" for="participantYears">Years as Preceptor *</label>
+      <input type="number" id="participantYears" min="0" required>
+
+      <label id="dateLabel" for="reflectionDate">Date of Reflection *</label>
+      <input type="date" id="reflectionDate" required>
+    </div>
+
+    <div id="questionnaire" aria-live="polite">
+      Loading questionnaire...
+    </div>
+
+    <button type="button" id="submitButton" onclick="submitForm()">
+      Submit Assessment
+    </button>
+
+    <div id="status" role="status"></div>
+
+  </div>
+
+  <script>
+    let selectedAnswers = {};
+    let currentLanguage = "English";
+    let questionnaireData = null;
+
+    const participantHeadingLabels = {
+      English: "Participant Details",
+      Telugu: "పాల్గొనేవారి వివరాలు",
+      Hindi: "प्रतिभागी का विवरण"
+    };
+
+    const buttonLabels = {
+      English: {
+        submit: "Submit Assessment",
+        submitting: "Submitting...",
+        submitted: "Submitted Successfully",
+        loading: "Loading questionnaire...",
+        loadError: "Unable to load questionnaire: ",
+        submitError: "Submission failed: ",
+        incomplete: "Please complete all participant details.",
+        invalidEmail: "Please enter a valid email address."
+      },
+      Telugu: {
+        submit: "సమర్పించండి",
+        submitting: "సమర్పిస్తోంది...",
+        submitted: "విజయవంతంగా సమర్పించబడింది",
+        loading: "ప్రశ్నావళి లోడ్ అవుతోంది...",
+        loadError: "ప్రశ్నావళిని లోడ్ చేయడం సాధ్యం కాలేదు: ",
+        submitError: "సమర్పణ విఫలమైంది: ",
+        incomplete: "దయచేసి పాల్గొనేవారి వివరాలన్నింటినీ పూర్తి చేయండి.",
+        invalidEmail: "దయచేసి సరైన ఈమెయిల్ చిరునామాను నమోదు చేయండి."
+      },
+      Hindi: {
+        submit: "मूल्यांकन जमा करें",
+        submitting: "जमा किया जा रहा है...",
+        submitted: "सफलतापूर्वक जमा किया गया",
+        loading: "प्रश्नावली लोड हो रही है...",
+        loadError: "प्रश्नावली लोड नहीं हो सकी: ",
+        submitError: "जमा करने में त्रुटि: ",
+        incomplete: "कृपया प्रतिभागी का पूरा विवरण भरें।",
+        invalidEmail: "कृपया मान्य ईमेल पता दर्ज करें।"
+      }
+    };
+
+    window.onload = function () {
+      loadQuestionnaire(currentLanguage);
+    };
+
+    function changeLanguage() {
+      currentLanguage = document.getElementById("languageSelect").value;
+      selectedAnswers = {};
+      loadQuestionnaire(currentLanguage);
+    }
+
+    function loadQuestionnaire(language) {
+      const container = document.getElementById("questionnaire");
+      container.textContent = buttonLabels[currentLanguage].loading;
+
+      google.script.run
+        .withSuccessHandler(renderQuestionnaire)
+        .withFailureHandler(function (error) {
+          container.textContent =
+            buttonLabels[currentLanguage].loadError +
+            (error && error.message ? error.message : String(error));
+        })
+        .getQuestionnaire(language);
+    }
+
+    function renderQuestionnaire(data) {
+      const container = document.getElementById("questionnaire");
+
+      if (!data || !Array.isArray(data.sections) || !data.participantLabels) {
+        container.textContent = "Questionnaire data could not be loaded.";
+        return;
+      }
+
+      questionnaireData = data;
+
+      document.getElementById("mainHeading").textContent = data.heading;
+      document.getElementById("participantHeading").textContent =
+        participantHeadingLabels[currentLanguage];
+
+      document.getElementById("nameLabel").textContent =
+        data.participantLabels.name + " *";
+      document.getElementById("emailLabel").textContent =
+        data.participantLabels.email + " *";
+      document.getElementById("centreLabel").textContent =
+        data.participantLabels.centre + " *";
+      document.getElementById("yearsLabel").textContent =
+        data.participantLabels.years + " *";
+      document.getElementById("dateLabel").textContent =
+        data.participantLabels.date + " *";
+
+      document.getElementById("submitButton").textContent =
+        buttonLabels[currentLanguage].submit;
+
+      container.innerHTML = "";
+
+      data.sections.forEach(function (section) {
+        const sectionElement = document.createElement("div");
+        sectionElement.className = "section";
+
+        const sectionHeading = document.createElement("h2");
+        sectionHeading.textContent = section.id + ". " + section.title;
+        sectionElement.appendChild(sectionHeading);
+
+        if (section.reference) {
+          appendReference(sectionElement, section.reference);
+        }
+
+        if (Array.isArray(section.references)) {
+          section.references.forEach(function (reference) {
+            appendReference(sectionElement, reference);
+          });
+        }
+
+        if (section.introduction) {
+          const introduction = document.createElement("p");
+          introduction.textContent = section.introduction;
+          sectionElement.appendChild(introduction);
+        }
+
+        section.questions.forEach(function (question) {
+          const questionElement = document.createElement("div");
+          questionElement.className = "question";
+
+          const questionHeading = document.createElement("h3");
+          questionHeading.textContent = question.id + ". " + question.title;
+          questionElement.appendChild(questionHeading);
+
+          const questionText = document.createElement("p");
+          questionText.textContent = question.text;
+          questionElement.appendChild(questionText);
+
+          if (question.answerType === "text") {
+            const textarea = document.createElement("textarea");
+            textarea.rows = 4;
+            textarea.id = "answer_" + question.id;
+            textarea.placeholder = getReflectionPlaceholder();
+            textarea.value = selectedAnswers[question.id] || "";
+
+            textarea.addEventListener("input", function () {
+              saveAnswer(question.id, textarea.value);
+            });
+
+            questionElement.appendChild(textarea);
+          } else {
+            (section.options || []).forEach(function (option, index) {
+              const optionLabel = document.createElement("label");
+              optionLabel.className = "option";
+
+              const radio = document.createElement("input");
+              radio.type = "radio";
+              radio.id = "q_" + question.id + "_" + index;
+              radio.name = "q_" + question.id;
+              radio.value = option;
+              radio.checked = selectedAnswers[question.id] === option;
+
+              radio.addEventListener("change", function () {
+                saveAnswer(question.id, radio.value);
+              });
+
+              const optionText = document.createElement("span");
+              optionText.textContent = option;
+
+              optionLabel.appendChild(radio);
+              optionLabel.appendChild(optionText);
+              questionElement.appendChild(optionLabel);
+            });
+          }
+
+          sectionElement.appendChild(questionElement);
+        });
+
+        container.appendChild(sectionElement);
+      });
+    }
+
+    function appendReference(parent, reference) {
+      const paragraph = document.createElement("p");
+      paragraph.className = "reference";
+
+      const urlPattern = /(https?:\/\/[^\s]+)/g;
+      const parts = String(reference).split(urlPattern);
+
+      parts.forEach(function (part) {
+        if (/^https?:\/\//.test(part)) {
+          const link = document.createElement("a");
+          link.href = part;
+          link.target = "_blank";
+          link.rel = "noopener noreferrer";
+          link.textContent = part;
+          paragraph.appendChild(link);
+        } else {
+          paragraph.appendChild(document.createTextNode(part));
+        }
+      });
+
+      parent.appendChild(paragraph);
+    }
+
+    function getReflectionPlaceholder() {
+      if (currentLanguage === "Telugu") {
+        return "మీ స్వీయ పరిశీలనను నమోదు చేయండి";
+      }
+
+      if (currentLanguage === "Hindi") {
+        return "अपना आत्म-चिंतन लिखें";
+      }
+
+      return "Enter your reflection";
+    }
+
+    function saveAnswer(id, value) {
+      selectedAnswers[id] = value;
+    }
+
+    function submitForm() {
+      const labels = buttonLabels[currentLanguage];
+
+      const participant = {
+        name: document.getElementById("participantName").value.trim(),
+        email: document.getElementById("participantEmail").value.trim(),
+        centre: document.getElementById("participantCentre").value.trim(),
+        years: document.getElementById("participantYears").value,
+        reflectionDate: document.getElementById("reflectionDate").value
+      };
+
+      if (
+        !participant.name ||
+        !participant.email ||
+        !participant.centre ||
+        participant.years === "" ||
+        !participant.reflectionDate
+      ) {
+        alert(labels.incomplete);
+        return;
+      }
+
+      const emailInput = document.getElementById("participantEmail");
+
+      if (!emailInput.checkValidity()) {
+        alert(labels.invalidEmail);
+        return;
+      }
+
+      const data = {
+        language: currentLanguage,
+        participant: participant,
+        answers: selectedAnswers
+      };
+
+      const button = document.getElementById("submitButton");
+      const status = document.getElementById("status");
+
+      button.disabled = true;
+      button.textContent = labels.submitting;
+      status.textContent = "";
+
+      google.script.run
+        .withSuccessHandler(function (result) {
+          status.textContent = result.message;
+          button.textContent = labels.submitted;
+          document.getElementById("questionnaire").innerHTML = "";
+        })
+        .withFailureHandler(function (error) {
+          status.textContent =
+            labels.submitError +
+            (error && error.message ? error.message : String(error));
+
+          button.disabled = false;
+          button.textContent = labels.submit;
+        })
+        .submitAssessment(data);
+    }
+  </script>
+</body>
+</html>
